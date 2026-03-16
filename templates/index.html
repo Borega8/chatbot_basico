@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Chatbot</title>
+    
+    <style>
+        body{
+            margin:0;
+            font-family:Arial, Helvetica, sans-serif;
+            background:#343541;
+            height:100vh;
+            display:flex;
+            justify-content:center;
+            align-items:center;
+        }
+
+        #chat-container{
+            width:500px;
+            height:650px;
+            background:#444654;
+            display:flex;
+            flex-direction:column;
+            border-radius:8px;
+            overflow:hidden;
+        }
+
+        #chat-box{
+            flex:1;
+            overflow-y:auto;
+            padding:20px;
+        }
+
+        .message{
+            display:flex;
+            margin-bottom:15px;
+        }
+
+        .user{
+            justify-content:flex-end;
+        }
+
+        .bot{
+            justify-content:flex-start;
+        }
+
+        .bubble{
+            max-width:70%;
+            padding:12px 15px;
+            border-radius:12px;
+            font-size:14px;
+        }
+
+        .user .bubble{
+            background:#19c37d;
+            color:white;
+        }
+
+        .bot .bubble{
+            background:#40414f;
+            color:white;
+        }
+
+        .feedback{
+            margin-top:5px;
+            font-size:12px;
+            opacity:0.8;
+        }
+
+        .feedback button{
+            background:none;
+            border:none;
+            cursor:pointer;
+            font-size:14px;
+            margin-right:5px;
+        }
+
+        #input-area{
+            display:flex;
+            padding:15px;
+            background:#40414f;
+        }
+
+        #userInput{
+            flex:1;
+            padding:12px;
+            border:none;
+            border-radius:6px;
+            outline:none;
+            font-size:14px;
+        }
+
+        #sendBtn{
+            margin-left:10px;
+            padding:12px 16px;
+            border:none;
+            border-radius:6px;
+            background:#19c37d;
+            color:white;
+            font-weight:bold;
+            cursor:pointer;
+        }
+
+        #sendBtn:hover{
+            background:#15a46a;
+        }
+
+        .typing{
+            font-style:italic;
+            opacity:0.7;
+        }
+
+    </style>
+
+</head>
+<body>
+
+<div id="chat-container">
+
+    <div id="chat-box"></div>
+
+    <div id="input-area">
+        <input type="text" id="userInput" placeholder="Escribe tu mensaje...">
+        <button id="sendBtn" onclick="sendMessage()">Enviar</button>
+    </div>
+
+</div>
+
+<script>
+
+let lastBotResponse = ""
+
+function addMessage(text, sender) {
+    const chatBox = document.getElementById("chat-box")
+    const message = document.createElement("div")
+
+    message.classList.add("message", sender)
+
+    const bubble = document.createElement("div")
+    bubble.classList.add("bubble")
+    bubble.innerText = text
+
+    message.appendChild(bubble)
+
+    // Agregar evaluación
+    if(sender === "bot") {
+        const feedbackDiv = document.createElement("div")
+        feedbackDiv.classList.add("feedback")
+
+        feedbackDiv.innerHTML = `
+            ¿Te fue útil? 
+            <button onclick="sendFeedback('positiva', '${text.replace(/'/g,"")}')">👍</button>
+            <button onclick="sendFeedback('negativa', '${text.replace(/'/g,"")}')">👎</button>
+        `
+
+        bubble.appendChild(feedbackDiv)
+    }
+
+    chatBox.appendChild(message)
+    chatBox.scrollTop = chatBox.scrollHeight
+}
+
+function sendMessage(){
+    const input = document.getElementById("userInput")
+    const message = input.value.trim()
+
+    if(message === "") return
+
+    addMessage(message, "user")
+
+    input.value = ""
+
+    const chatBox = document.getElementById("chat-box")
+    const typing = document.createElement("div")
+
+    typing.classList.add("message","bot")
+    typing.innerHTML="<div class='bubble typing'>Bot escribiendo...</div>"
+
+    chatBox.appendChild(typing)
+    chatBox.scrollTop = chatBox.scrollHeight
+
+    fetch("/chat", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ message })
+    })
+    .then(res => res.json())
+    .then(data => {
+        typing.remove()
+        addMessage(data.response, "bot")
+    })
+}
+
+function sendFeedback(tipo, respuesta){
+    fetch("/feedback",{
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            response: respuesta,
+            feedback: tipo
+        })
+    })
+
+    alert("Gracias por tu evaluación")
+}
+
+document.getElementById("userInput")
+.addEventListener("keypress", function(e){
+    if (e.key === "Enter") {
+        sendMessage()
+    }
+})
+
+</script>
+
+</body>
+</html>
